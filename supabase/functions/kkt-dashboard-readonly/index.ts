@@ -76,6 +76,12 @@ Deno.serve(async(req)=>{
  const items=await tx`select distinct on (h.org_id,h.po_number) h.po_number,h.revision,h.supplier,p.project_code,h.source_date::text,h.reported_total::text as reported_total,(select count(*)::int from kkt_purchasing.po_lines l where l.po_id=h.id and l.revision=h.revision) as line_count,(select count(*)::int from kkt_purchasing.po_artifacts a where a.po_id=h.id and a.revision=h.revision) as artifact_count,'HISTORICAL_UNVERIFIED_APPROVAL' as review_status from kkt_purchasing.po_headers h join kkt_projects.projects p on p.org_id=h.org_id and p.id=h.project_id join kkt_core.organizations o on o.id=h.org_id where o.code='kkt-company' and h.historical_import order by h.org_id,h.po_number,h.revision desc limit 100`;
  return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"historical_po_latest_revision_only",nextCursor:null,limit:100});
  }
+ if(resource==="property"){
+ const [ops]=await tx`select exists(select 1 from kkt_core.memberships m join kkt_core.organizations o on o.id=m.org_id join kkt_core.member_roles r on r.org_id=m.org_id and r.user_id=m.user_id where m.user_id=${user.id}::uuid and m.active and o.code='kkt-company' and r.role_code='ops_reader') as ok`;
+ if(!ops.ok)return reply(403,{error:"ACCESS_DENIED"});
+ const items=await tx`select 'Company asset/property classified file index records' as label,count(*)::int as records from kkt_index.onedrive_file_metadata where organization_scope='kkt-company' and classification='COMPANY' and archive_destination_v2='KKT AI PROJECTS/08 ASSETS PROPERTIES'`;
+ return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"company_property_index_counts_only",nextCursor:null});
+ }
  if(resource!=="accounting")return reply(503,{error:"RESOURCE_NOT_READY"});
  const items=await tx`select id::text as id, original_name, category, archive_verified_at, business_processing_complete from kkt_inbox.finance_archive_read_v1 order by id limit 100`;
  return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"verified_archive_metadata_only",nextCursor:null});
