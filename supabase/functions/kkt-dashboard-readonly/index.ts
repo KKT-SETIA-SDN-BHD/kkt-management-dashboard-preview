@@ -58,6 +58,12 @@ Deno.serve(async(req)=>{
  const items=await tx`select 'Active project classified file index records' as label,count(*)::int as records from kkt_index.onedrive_file_metadata where organization_scope='kkt-company' and classification='COMPANY' and archive_destination_v2='KKT AI PROJECTS/01 ACTIVE PROJECTS' union all select 'Historical project classified file index records',count(*)::int from kkt_index.onedrive_file_metadata where organization_scope='kkt-company' and classification='COMPANY' and archive_destination_v2='KKT AI PROJECTS/PROJECT LIBRARY - HISTORICAL'`;
  return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"database_record_counts_only",nextCursor:null});
  }
+ if(resource==="claims"){
+ const [ops]=await tx`select exists(select 1 from kkt_core.memberships m join kkt_core.organizations o on o.id=m.org_id join kkt_core.member_roles r on r.org_id=m.org_id and r.user_id=m.user_id where m.user_id=${user.id}::uuid and m.active and o.code='kkt-company' and r.role_code='ops_reader') as ok`;
+ if(!ops.ok)return reply(403,{error:"ACCESS_DENIED"});
+ const items=await tx`select report_date::text,reported_total::text,group_total::text,difference::text,review_status,jsonb_array_length(extracted_groups) as group_count from kkt_qs.claim_report_review where organization_scope='kkt-company' and review_status='REVIEW_REQUIRED' order by report_date desc,source_item_id limit 100`;
+ return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"historical_claim_report_review_only",nextCursor:null});
+ }
  if(resource!=="accounting")return reply(503,{error:"RESOURCE_NOT_READY"});
  const items=await tx`select id::text as id, original_name, category, archive_verified_at, business_processing_complete from kkt_inbox.finance_archive_read_v1 order by id limit 100`;
  return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"verified_archive_metadata_only",nextCursor:null});
