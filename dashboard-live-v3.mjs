@@ -1,7 +1,7 @@
 // Read-only dashboard integration. Session provider is deliberately not implemented until approved sign-in UI is available.
 // Future authentication module must call setSession with a verified user's short-lived access token in memory.
 const base="https://pejlmgmpgihbhoqxmdrp.supabase.co/functions/v1/kkt-dashboard-readonly/";
-const allowed=new Set(["overview","accounting","documents","workers","payroll","tasks","system"]);
+const allowed=new Set(["overview","accounting","documents","workers","payroll","tasks","system","projects"]);
 let session=null, controller=null, generation=0;
 const current=()=>location.hash.slice(1);
 function clear(){generation++;controller?.abort();controller=null;for(const section of document.querySelectorAll("[data-api-results]"))section.replaceChildren();for(const status of document.querySelectorAll("[data-api-status]"))status.textContent="Secure session required. No business data displayed.";}
@@ -32,6 +32,7 @@ async function load(){
  }
  if(id==="documents")line(results,"Latest up to 100 eligible index records; full browsing not yet enabled.");
  if(id==="accounting")line(results,"Archive metadata only; not ledger entries or balances.");
+ if(id==="projects")line(results,"File classification counts only; not project master records or project status.");
  if(expected==="database_record_counts_only")line(results,"Record counts only; not completed business validation or live health.");
  }catch(e){if(seq===generation){results.replaceChildren();status.textContent="Data unavailable. No fallback data displayed.";}}
 }
