@@ -33,6 +33,12 @@ Deno.serve(async(req)=>{
  if(!session.ok)return reply(401,{error:"SESSION_INVALID"});
  const [grant]=await tx`select exists(select 1 from kkt_core.memberships m join kkt_core.organizations o on o.id=m.org_id join kkt_core.member_roles r on r.org_id=m.org_id and r.user_id=m.user_id where m.user_id=${user.id}::uuid and m.active and o.code='kkt-company' and r.role_code='finance_reader') as ok`;
  if(!grant.ok)return reply(403,{error:"ACCESS_DENIED"});
+ if(resource==="documents"){
+ const [ops]=await tx`select exists(select 1 from kkt_core.memberships m join kkt_core.organizations o on o.id=m.org_id join kkt_core.member_roles r on r.org_id=m.org_id and r.user_id=m.user_id where m.user_id=${user.id}::uuid and m.active and o.code='kkt-company' and r.role_code='ops_reader') as ok`;
+ if(!ops.ok)return reply(403,{error:"ACCESS_DENIED"});
+ const items=await tx`select id::text as id, regexp_replace(relative_path, '^.*/', '') as original_name, size_bytes, modified_at, indexed_at from kkt_index.onedrive_file_metadata where organization_scope='kkt-company' and classification='COMPANY' and relative_path like 'KKT AI PROJECTS/%' order by id desc limit 100`;
+ return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"company_index_metadata_only",nextCursor:null,limit:100});
+ }
  if(resource!=="accounting")return reply(503,{error:"RESOURCE_NOT_READY"});
  const items=await tx`select id::text as id, original_name, category, archive_verified_at, business_processing_complete from kkt_inbox.finance_archive_read_v1 order by id limit 100`;
  return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"verified_archive_metadata_only",nextCursor:null});
