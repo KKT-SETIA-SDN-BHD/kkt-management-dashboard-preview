@@ -2,7 +2,7 @@
 import postgres from "npm:postgres@3.4.7";
 const origin="https://kkt-setia-sdn-bhd.github.io";
 const base="/functions/v1/kkt-dashboard-readonly/";
-const resources=new Set(["accounting","documents","projects","claims","property"]);
+const resources=new Set(["accounting","documents","projects","claims","property","workers","payroll","tasks","system","overview","petty-cash","purchasing"]);
 Deno.serve(async(req)=>{
  const o=req.headers.get("origin");
  const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Type":"application/json",...(o===origin?{"Access-Control-Allow-Origin":origin,"Vary":"Origin"}:{})};
@@ -38,6 +38,19 @@ Deno.serve(async(req)=>{
  if(!ops.ok)return reply(403,{error:"ACCESS_DENIED"});
  const items=await tx`select id::text as id, regexp_replace(relative_path, '^.*/', '') as original_name, size_bytes, modified_at, indexed_at from kkt_index.onedrive_file_metadata where organization_scope='kkt-company' and classification='COMPANY' and relative_path like 'KKT AI PROJECTS/%' order by id desc limit 100`;
  return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"company_index_metadata_only",nextCursor:null,limit:100});
+ }
+ if(["workers","payroll","tasks","system","overview"].includes(resource)){
+ const roles=await tx`select r.role_code from kkt_core.memberships m join kkt_core.organizations o on o.id=m.org_id join kkt_core.member_roles r on r.org_id=m.org_id and r.user_id=m.user_id where m.user_id=${user.id}::uuid and m.active and o.code='kkt-company'`;
+ const has=(r:string)=>roles.some(x=>x.role_code===r);
+ // Only the single authorized management role combination may read cross-module aggregate counts.
+ if(!has("hr_reader")||!has("hr_manager")||!has("ops_reader"))return reply(403,{error:"ACCESS_DENIED"});
+ let items;
+ if(resource==="workers")items=await tx`select 'Roster records' as label,count(*)::int as records from kkt_hr.foreign_worker_roster`;
+ else if(resource==="payroll")items=await tx`select 'Monthly payroll records' as label,count(*)::int as records from kkt_hr.worker_monthly_payroll`;
+ else if(resource==="tasks")items=await tx`select 'HR review queue records' as label,count(*)::int as records from kkt_hr.worker_review_queue`;
+ else if(resource==="system")items=await tx`select 'Task registry records' as label,count(*)::int as records from kkt_core.task_registry union all select 'Execution receipt records',count(*)::int from kkt_core.execution_receipts union all select 'WACLI message registrations',count(*)::int from kkt_inbox.wacli_messages`;
+ else items=await tx`select 'Verified finance archive records' as label,count(*)::int as records from kkt_inbox.finance_archive_read_v1 union all select 'Eligible company document index records',count(*)::int from kkt_index.onedrive_file_metadata where organization_scope='kkt-company' and classification='COMPANY' and relative_path like 'KKT AI PROJECTS/%'`;
+ return reply(200,{items,asOf:new Date().toISOString(),source:"verified",scope:"database_record_counts_only",nextCursor:null});
  }
  if(resource!=="accounting")return reply(503,{error:"RESOURCE_NOT_READY"});
  const items=await tx`select id::text as id, original_name, category, archive_verified_at, business_processing_complete from kkt_inbox.finance_archive_read_v1 order by id limit 100`;
