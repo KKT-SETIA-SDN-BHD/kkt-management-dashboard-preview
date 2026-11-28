@@ -1,7 +1,7 @@
 // Read-only dashboard integration. Session provider is deliberately not implemented until approved sign-in UI is available.
 // Future authentication module must call setSession with a verified user's short-lived access token in memory.
 const base="https://pejlmgmpgihbhoqxmdrp.supabase.co/functions/v1/kkt-dashboard-readonly/";
-const allowed=new Set(["overview","accounting","documents","workers","payroll","tasks","system","projects"]);
+const allowed=new Set(["overview","accounting","documents","workers","payroll","tasks","system","projects","claims"]);
 let session=null, controller=null, generation=0;
 const current=()=>location.hash.slice(1);
 function clear(){generation++;controller?.abort();controller=null;for(const section of document.querySelectorAll("[data-api-results]"))section.replaceChildren();for(const status of document.querySelectorAll("[data-api-status]"))status.textContent="Secure session required. No business data displayed.";}
@@ -20,7 +20,7 @@ async function load(){
  if(res.status===401||res.status===403){session=null;clear();status.textContent="Access denied or session expired.";return;}
  if(!res.ok)throw Error("unavailable");
  const data=await res.json();if(seq!==generation)return;
- const expected=id==="accounting"?"verified_archive_metadata_only":id==="documents"?"company_index_metadata_only":"database_record_counts_only";
+ const expected=id==="accounting"?"verified_archive_metadata_only":id==="documents"?"company_index_metadata_only":id==="claims"?"historical_claim_report_review_only":"database_record_counts_only";
  if(data.source!=="verified"||data.scope!==expected||!Array.isArray(data.items)||data.items.length>100||typeof data.asOf!=="string"||!Number.isFinite(Date.parse(data.asOf)))throw Error("invalid");
  status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
  if(!data.items.length)line(results,"No records returned.");
@@ -28,10 +28,12 @@ async function load(){
  if(!item||typeof item!=="object")throw Error("invalid");
  if(id==="accounting")line(results,safe(item.original_name)+" · "+safe(item.category)+" · "+(item.business_processing_complete===true?"Processing marked complete":item.business_processing_complete===false?"Processing pending":"Processing unknown"));
  else if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
+ else if(id==="claims"){line(results,"Historical report: "+safe(item.report_date));line(results,"Reported total (RM): "+safe(item.reported_total));line(results,"Group total (RM): "+safe(item.group_total));line(results,"Difference (RM): "+safe(item.difference));line(results,"Groups: "+safe(item.group_count)+" · "+safe(item.review_status));}
  else line(results,safe(item.label)+": "+safe(item.records));
  }
  if(id==="documents")line(results,"Latest up to 100 eligible index records; full browsing not yet enabled.");
  if(id==="accounting")line(results,"Archive metadata only; not ledger entries or balances.");
+ if(id==="claims")line(results,"Not a current balance. Payment and retention reconciliation pending.");
  if(id==="projects")line(results,"File classification counts only; not project master records or project status.");
  if(expected==="database_record_counts_only")line(results,"Record counts only; not completed business validation or live health.");
  }catch(e){if(seq===generation){results.replaceChildren();status.textContent="Data unavailable. No fallback data displayed.";}}
