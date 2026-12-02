@@ -31,3 +31,8 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(calc(100% - 26p
 .po-do-table th:nth-child(2){width:40%}
 .po-do-table td:nth-child(2){font-variant-numeric:tabular-nums;font-weight:650}
 .po-do-table td:last-child{color:#b9c5c1;font-variant-numeric:tabular-nums}
+
+#purchasing .po-do-table th,#purchasing .po-do-table td{border:1px solid #34413e;padding:9px 7px}
+#purchasing .po-do-table th{background:#1d2927}
+#purchasing .po-do-table tbody tr:nth-child(even){background:#192220}
+#purchasing .po-do-table a{color:#94e1d2;text-decoration:underline;text-underline-offset:3px}
