@@ -42,38 +42,20 @@ async function load(){
  if(!data)throw Error("unavailable");
  const expected = data.scope;
  status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
+ if (id === "accounting") { renderPayables(results, data); return; }
  if (id === "purchasing") {
   renderActivePurchasing(results, data);
   return;
  }
  if(!data.items.length)line(results,"No records returned.");
- let records = results;
- if (id === "accounting" && data.items.length) {
-  const categories = new Map();
-  for (const item of data.items) {
-   const category = safe(item.category);
-   categories.set(category, (categories.get(category) ?? 0) + 1);
-  }
-  for (const [category, count] of [...categories].sort((a, b) => b[1] - a[1])) {
-   line(results, category.replaceAll("_", " ") + " · " + count);
-  }
-  const details = document.createElement("details");
-  const heading = document.createElement("summary");
-  heading.textContent = "View source files";
-  details.append(heading);
-  results.append(details);
-  records = details;
- }
  for(const item of data.items){
  if(!item||typeof item!=="object")throw Error("invalid");
- if(id==="accounting")line(records,safe(item.original_name)+" · "+safe(item.category)+" · "+(item.business_processing_complete===true?"Processing marked complete":item.business_processing_complete===false?"Processing pending":"Processing unknown"));
- else if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
+ if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
  else if(id==="claims"){line(results,"Historical report: "+safe(item.report_date));line(results,"Reported total (RM): "+safe(item.reported_total));line(results,"Group total (RM): "+safe(item.group_total));line(results,"Difference (RM): "+safe(item.difference));line(results,"Groups: "+safe(item.group_count)+" · "+safe(item.review_status));}
  else if(id==="petty-cash"){line(results,safe(item.person_name)+" · "+safe(item.records)+" records");line(results,"Historical DR (RM): "+safe(item.dr_total)+" · CR (RM): "+safe(item.cr_total));line(results,safe(item.first_date)+" — "+safe(item.last_date)+" · Bank reconciliation pending: "+safe(item.pending));}
  else line(results,safe(item.label)+": "+safe(item.records));
  }
  if(id==="documents")line(results,"Latest up to 100 eligible index records; full browsing not yet enabled.");
- if(id==="accounting")line(results,"Archive metadata only; not ledger entries or balances.");
  if(id==="petty-cash")line(results,"Historical source totals only; not current cash balances.");
  if(id==="claims")line(results,"Not a current balance. Payment and retention reconciliation pending.");
  if(id==="property")line(results,"Company-classified asset/property file index only. Not a property register, rental income, rent balance or private portfolio.");
@@ -197,8 +179,9 @@ const countLabel = (count, singular, plural = singular + "s") =>
  formatCount.format(count) + " " + (count === 1 ? singular : plural);
 const sum = (items, key) => items.reduce((total, item) => total + Number(item[key]), 0);
 const cards = [
- ["accounting", "Finance archive", ({ items }) => [
-  countLabel(items.length, "document"), countLabel(items.filter(i => i.business_processing_complete === false).length, "document") + " pending processing · up to 100 records",
+ ["accounting", "Supplier payables", ({ snapshot, payables }) => [
+  snapshot && Array.isArray(payables) ? countLabel(new Set(payables.map(row => row.supplier_code)).size, "supplier") : "Awaiting UBS report",
+  snapshot ? "UBS balance date: " + snapshot.as_of : "Verified balances pending",
  ]],
  ["claims", "Claims review", ({ items }) => [
   countLabel(items.length, "report"), items.length
@@ -377,6 +360,31 @@ function renderActivePurchasing(results, data) {
   else line(results, project.coverage_complete === true
    ? "No PO dated within the last 60 days."
    : "Source reconciliation incomplete. No verified PO yet.");
+ }
+}
+
+function renderPayables(results, data) {
+ if (!data.snapshot || !Array.isArray(data.payables)) {
+  line(results, "Awaiting a reconciled UBS creditor ageing report.");
+  return;
+ }
+ line(results, "UBS balance date: " + safe(data.snapshot.as_of));
+ if (data.snapshot.imported_at) line(results, "Last import: " + malaysiaTime.format(new Date(data.snapshot.imported_at)) + " MYT");
+ if (!data.payables.length) line(results, "No outstanding balances in this UBS report.");
+ for (const supplier of data.payables) {
+  const money = new Intl.NumberFormat("en-MY", {style:"currency",currency:supplier.currency});
+  const details = document.createElement("details");
+  const title = document.createElement("summary");
+  title.textContent = supplier.supplier_name + " · " + money.format(Number(supplier.balance));
+  details.append(title);
+  line(details, "Overdue: " + money.format(Number(supplier.overdue)));
+  if (supplier.oldest_overdue) line(details, "Oldest due: " + supplier.oldest_overdue);
+  if (Number(supplier.unknown_due) > 0) line(details, "Due date unavailable: " + money.format(Number(supplier.unknown_due)));
+  for (const bill of supplier.bills) {
+   line(details, safe(bill.number) + " · Bill " + safe(bill.date) + " · Due " +
+    safe(bill.due) + " · " + money.format(Number(bill.balance)));
+  }
+  results.append(details);
  }
 }
 
