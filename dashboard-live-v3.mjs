@@ -43,6 +43,10 @@ async function load(){
  const expected = data.scope;
  status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
  if(!data.items.length)line(results,"No records returned.");
+ if (id === "purchasing") {
+  if (data.items.length) renderPurchaseOrders(results, data.items);
+  return;
+ }
  let records = results;
  if (id === "accounting" && data.items.length) {
   const categories = new Map();
@@ -66,14 +70,12 @@ async function load(){
  else if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
  else if(id==="claims"){line(results,"Historical report: "+safe(item.report_date));line(results,"Reported total (RM): "+safe(item.reported_total));line(results,"Group total (RM): "+safe(item.group_total));line(results,"Difference (RM): "+safe(item.difference));line(results,"Groups: "+safe(item.group_count)+" · "+safe(item.review_status));}
  else if(id==="petty-cash"){line(results,safe(item.person_name)+" · "+safe(item.records)+" records");line(results,"Historical DR (RM): "+safe(item.dr_total)+" · CR (RM): "+safe(item.cr_total));line(results,safe(item.first_date)+" — "+safe(item.last_date)+" · Bank reconciliation pending: "+safe(item.pending));}
- else if(id==="purchasing"){line(results,safe(item.po_number)+" · Version "+safe(item.revision)+" · Project "+safe(item.project_code));line(results,safe(item.supplier)+" · "+safe(item.source_date));line(results,"Reported PO amount (RM): "+safe(item.reported_total)+" · "+safe(item.line_count)+" lines");line(results,"Linked files: "+safe(item.artifact_count)+" · "+safe(item.review_status));}
  else line(results,safe(item.label)+": "+safe(item.records));
  }
  if(id==="documents")line(results,"Latest up to 100 eligible index records; full browsing not yet enabled.");
  if(id==="accounting")line(results,"Archive metadata only; not ledger entries or balances.");
  if(id==="petty-cash")line(results,"Historical source totals only; not current cash balances.");
  if(id==="claims")line(results,"Not a current balance. Payment and retention reconciliation pending.");
- if(id==="purchasing")line(results,"Latest imported historical revision per PO, up to 100 records. Approval not verified; DO and live purchase processing not yet connected. Not an outstanding payable balance.");
  if(id==="property")line(results,"Company-classified asset/property file index only. Not a property register, rental income, rent balance or private portfolio.");
  if(id==="projects")line(results,"File classification counts only; not project master records or project status.");
  if(expected==="database_record_counts_only")line(results,"Record counts only; not completed business validation or live health.");
@@ -257,6 +259,51 @@ async function loadSummary() {
   ? "Checked " + malaysiaTime.format(Math.min(...timestamps)) + " MYT" +
     (timestamps.length < cards.length ? " · some modules unavailable" : "")
   : "Company activity is temporarily unavailable.";
+}
+
+const supplierNames = {
+ "ardency construction and trading sdn bhd": "Ardency",
+ "nanyang expertise sdn bhd": "Nanyang",
+};
+
+function supplierLabel(value) {
+ if (typeof value !== "string" || !value.trim()) return "Unknown";
+ const name = value.trim().replace(/\s+/g, " ");
+ return supplierNames[name.toLowerCase()] ??
+  (name.replace(/\s+(?:sdn\.?\s*bhd\.?|berhad|bhd\.?)$/i, "") || name);
+}
+
+function renderPurchaseOrders(results, items) {
+ const ordered = [...items].sort((left, right) =>
+  (right.source_date ?? "").localeCompare(left.source_date ?? "") ||
+  String(right.po_number ?? "").localeCompare(String(left.po_number ?? ""), "en", { numeric: true }));
+ const table = document.createElement("table");
+ table.className = "po-do-table";
+ table.setAttribute("aria-label", "Purchase orders and delivery order receipts");
+ const heading = table.createTHead().insertRow();
+ for (const label of ["Company", "PO No.", "DO"]) {
+  const cell = document.createElement("th");
+  cell.scope = "col";
+  cell.textContent = label;
+  heading.append(cell);
+ }
+ const body = table.createTBody();
+ for (const item of ordered) {
+  const row = body.insertRow();
+  const company = row.insertCell();
+  company.textContent = supplierLabel(item.supplier);
+  if (typeof item.supplier === "string") company.title = item.supplier;
+  row.insertCell().textContent = safe(item.po_number);
+  const receipt = row.insertCell();
+  const receivedDate = item.do_received_date;
+  if (typeof receivedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(receivedDate)) {
+   const [year, month, day] = receivedDate.split("-");
+   receipt.textContent = day + "/" + month + "/" + year;
+  } else {
+   receipt.textContent = item.do_received === false ? "Not received" : "Unverified";
+  }
+ }
+ results.append(table);
 }
 
 setSession(readSavedSession());
