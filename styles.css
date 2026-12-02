@@ -36,3 +36,8 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(calc(100% - 26p
 #purchasing .po-do-table th{background:#1d2927}
 #purchasing .po-do-table tbody tr:nth-child(even){background:#192220}
 #purchasing .po-do-table a{color:#94e1d2;text-decoration:underline;text-underline-offset:3px}
+
+#purchasing .po-do-table td.po-revised{background:#59461e;color:#ffe4a4}
+#purchasing .po-do-table td.po-revised a{color:inherit}
+.po-revision-label{display:block;font-size:.72em;font-weight:650}
+#purchasing .po-revised-legend{color:#ffe4a4;font-size:.85rem}
