@@ -208,9 +208,9 @@ const cards = [
  ["petty-cash", "Petty cash reconciliation", ({ items }) => [
   countLabel(sum(items, "pending"), "entry", "entries"), "Bank matching pending · up to 100 personnel groups",
  ]],
- ["purchasing", "PO / DO updates", ({ projects }) => [
-  Array.isArray(projects) ? countLabel(sum(projects, "update_count"), "PDF update") : "Unavailable",
-  "Active projects · last 30 days",
+ ["purchasing", "Purchase orders", (data) => [
+  Array.isArray(data.projects) ? countLabel(recentActiveOrders(data).length, "PO") : "Unavailable",
+  "Active projects · PO dates in the last 30 days",
  ]],
  ["workers", "Foreign worker roster", ({ items }) => [
   items.length ? countLabel(items[0].records, "record") : "Unavailable", "Imported roster",
@@ -294,7 +294,15 @@ function renderPurchaseOrders(results, items) {
   const company = row.insertCell();
   company.textContent = supplierLabel(item.supplier);
   if (typeof item.supplier === "string") company.title = item.supplier;
-  addDocumentLink(row.insertCell(), safe(item.po_number), item.original_documents, ["OFFICE", "SITE"]);
+  const purchaseOrder = row.insertCell();
+  addDocumentLink(purchaseOrder, safe(item.po_number), item.original_documents, ["OFFICE", "SITE"]);
+  if (Number(item.revision) > 1) {
+   purchaseOrder.classList.add("po-revised");
+   const revision = document.createElement("small");
+   revision.className = "po-revision-label";
+   revision.textContent = "Rev. " + item.revision;
+   purchaseOrder.append(revision);
+  }
   const receipt = row.insertCell();
   const receivedDate = item.do_received_date;
   if (typeof receivedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(receivedDate)) {
@@ -327,15 +335,7 @@ function addDocumentLink(cell, label, documents, variants) {
  }
 }
 
-function renderActivePurchasing(results, data) {
- if (!Array.isArray(data.projects)) {
-  line(results, "Active project updates are temporarily unavailable.");
-  return;
- }
- if (!data.projects.length) {
-  line(results, "No active projects found in the company file index.");
-  return;
- }
+function recentActiveOrders(data) {
  const dateParts = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
  }).formatToParts(new Date(data.asOf));
@@ -343,37 +343,35 @@ function renderActivePurchasing(results, data) {
  const today = Date.UTC(part("year"), part("month") - 1, part("day"));
  const firstDate = new Date(today - 29 * 86400000).toISOString().slice(0, 10);
  const lastDate = new Date(today).toISOString().slice(0, 10);
+ const activeCodes = new Set(data.projects.map(project => project.project.split(" - ", 1)[0]));
+ return data.items.filter(item => activeCodes.has(item.project_code) &&
+  typeof item.source_date === "string" && item.source_date >= firstDate && item.source_date <= lastDate);
+}
+
+function renderActivePurchasing(results, data) {
+ if (!Array.isArray(data.projects)) {
+  line(results, "Active project purchase orders are temporarily unavailable.");
+  return;
+ }
+ if (!data.projects.length) {
+  line(results, "No active projects found in the company file index.");
+  return;
+ }
+ const recent = recentActiveOrders(data);
+ if (recent.some(item => Number(item.revision) > 1)) {
+  const legend = document.createElement("p");
+  legend.className = "po-revised-legend";
+  legend.textContent = "Amber PO cell · revised order";
+  results.append(legend);
+ }
  for (const project of data.projects) {
-  if (typeof project?.project !== "string" || !Array.isArray(project.updates)) continue;
   const heading = document.createElement("h3");
   heading.textContent = project.project;
   results.append(heading);
   const code = project.project.split(" - ", 1)[0];
-  const orders = data.items.filter(item => item.project_code === code &&
-   [item.source_date, item.do_received_date].some(date => typeof date === "string" && date >= firstDate && date <= lastDate));
+  const orders = recent.filter(item => item.project_code === code);
   if (orders.length) renderPurchaseOrders(results, orders);
-  if (!project.updates.length) {
-   if (!orders.length) line(results, "No PO / DO activity in the last 30 days.");
-   continue;
-  }
-  const table = document.createElement("table");
-  table.className = "po-do-table";
-  table.setAttribute("aria-label", project.project + " file updates");
-  const header = table.createTHead().insertRow();
-  for (const label of ["Type", "PDF", "Updated (MYT)"]) {
-   const cell = document.createElement("th");
-   cell.scope = "col";
-   cell.textContent = label;
-   header.append(cell);
-  }
-  const body = table.createTBody();
-  for (const file of project.updates) {
-   const row = body.insertRow();
-   row.insertCell().textContent = safe(file.kind);
-   addDocumentLink(row.insertCell(), safe(file.name), [{ variant: file.kind, url: file.url }], [file.kind]);
-   row.insertCell().textContent = malaysiaTime.format(new Date(file.updated_at));
-  }
-  results.append(table);
+  else line(results, "No PO dated within the last 30 days.");
  }
 }
 
