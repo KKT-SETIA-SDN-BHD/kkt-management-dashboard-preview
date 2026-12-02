@@ -208,7 +208,7 @@ const cards = [
 
 async function loadSummary() {
  const status = document.querySelector("#ken-summary [data-api-status]");
- const results = document.querySelector("#ken-summary [data-api-results]");
+ const results = document.querySelector("#ken-summary .ken-grid");
  if (!session) {
   status.textContent = "Sign in to see company activity.";
   return;
@@ -225,11 +225,32 @@ async function loadSummary() {
   return;
  }
  const timestamps = [];
+ const actions = document.createElement("ul");
+ const addAction = (id, message) => {
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = "#" + id;
+  link.textContent = message;
+  item.append(link);
+  actions.append(item);
+ };
  cards.forEach(([id, title, describe], index) => {
   const data = responses[index].value?.data;
   const link = document.createElement("a");
   link.href = "#" + id;
   link.className = "ken-card";
+  if (!data) addAction(id, title + " · source unavailable");
+  else if (id === "accounting" && !data.snapshot) addAction(id, "Supplier balances · awaiting verified UBS report");
+  else if (id === "accounting") {
+   const overdue = new Set((data.payables ?? []).filter(row => Number(row.overdue) > 0).map(row => row.supplier_code));
+   if (overdue.size) addAction(id, countLabel(overdue.size, "supplier") + " with overdue bills · UBS " + data.snapshot.as_of);
+  } else if (id === "purchasing" && (!data.projects?.length || data.projects.some(project => project.coverage_complete !== true))) {
+   addAction(id, "PO / DO · source reconciliation incomplete");
+  } else if (id === "petty-cash" && sum(data.items, "pending") > 0) {
+   addAction(id, countLabel(sum(data.items, "pending"), "Petty Cash entry", "Petty Cash entries") + " awaiting bank matching");
+  } else if (id === "claims" && data.items.length) {
+   addAction(id, countLabel(data.items.length, "historical claim report") + " awaiting review");
+  }
   const label = document.createElement("h3");
   label.textContent = title;
   const value = document.createElement("strong");
@@ -239,6 +260,11 @@ async function loadSummary() {
   results.append(link);
   if (data) timestamps.push(Date.parse(data.asOf));
  });
+ if (actions.childElementCount) {
+  const title = document.createElement("h2");
+  title.textContent = "Needs attention";
+  document.querySelector("#ken-actions").append(title, actions);
+ }
  status.textContent = timestamps.length
   ? "Checked " + malaysiaTime.format(Math.min(...timestamps)) + " MYT" +
     (timestamps.length < cards.length ? " · some modules unavailable" : "")
