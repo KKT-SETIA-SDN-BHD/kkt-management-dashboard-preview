@@ -5,34 +5,64 @@ const base="https://pejlmgmpgihbhoqxmdrp.supabase.co/functions/v1/kkt-dashboard-
 const allowed=new Set(["overview","accounting","documents","workers","payroll","tasks","system","projects","claims","petty-cash","purchasing","property"]);
 let session=null, controller=null, generation=0;
 const current=()=>location.hash.slice(1);
+const sessionKey = "kkt-management-access-v1";
+const scopes = {
+ accounting: "verified_archive_metadata_only", documents: "company_index_metadata_only",
+ claims: "historical_claim_report_review_only", "petty-cash": "historical_petty_cash_review_only",
+ purchasing: "historical_po_latest_revision_only", property: "company_property_index_counts_only",
+};
+function readSavedSession() {
+ try { return sessionStorage.getItem(sessionKey); } catch { return null; }
+}
 function clear(){generation++;controller?.abort();controller=null;for(const section of document.querySelectorAll("[data-api-results]"))section.replaceChildren();for(const status of document.querySelectorAll("[data-api-status]"))status.textContent="Secure session required. No business data displayed.";}
 function setSession(accessToken) {
  session = accessToken;
+ try {
+  if (session) sessionStorage.setItem(sessionKey, session);
+  else sessionStorage.removeItem(sessionKey);
+ } catch { /* The current page session still works when storage is unavailable. */ }
  accountButton.textContent = session ? "Sign out" : "Sign in";
  void load();
 }
 function line(parent,value){const p=document.createElement("p");p.textContent=value;parent.append(p);}
 const safe=v=>typeof v==="string"||typeof v==="number"?String(v):"Not available";
 async function load(){
- const id=current();clear();if(!allowed.has(id))return;
+ const id=current();clear();
+ if (!id || id === "home") return loadSummary();
+ if(!allowed.has(id))return;
  const section=document.getElementById(id),status=section.querySelector("[data-api-status]"),results=section.querySelector("[data-api-results]");
  if(!session)return;
  const seq=generation;controller=new AbortController();
  status.textContent="Loading verified records…";
  try{
- const res=await fetch(base+id,{method:"GET",headers:{Authorization:"Bearer "+session,Accept:"application/json"},credentials:"omit",cache:"no-store",redirect:"error",signal:controller.signal});
+ const { response: res, data } = await readModule(id, controller.signal);
  if(seq!==generation)return;
  if(res.status===401){setSession(null);status.textContent="Session expired. Sign in again.";return;}
  if(res.status===403){status.textContent="Your account cannot access this module.";return;}
- if(!res.ok)throw Error("unavailable");
- const data=await res.json();if(seq!==generation)return;
- const expected=id==="accounting"?"verified_archive_metadata_only":id==="documents"?"company_index_metadata_only":id==="claims"?"historical_claim_report_review_only":id==="petty-cash"?"historical_petty_cash_review_only":id==="purchasing"?"historical_po_latest_revision_only":id==="property"?"company_property_index_counts_only":"database_record_counts_only";
- if(data.source!=="verified"||data.scope!==expected||!Array.isArray(data.items)||data.items.length>100||typeof data.asOf!=="string"||!Number.isFinite(Date.parse(data.asOf)))throw Error("invalid");
+ if(!data)throw Error("unavailable");
+ const expected = data.scope;
  status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
  if(!data.items.length)line(results,"No records returned.");
+ let records = results;
+ if (id === "accounting" && data.items.length) {
+  const categories = new Map();
+  for (const item of data.items) {
+   const category = safe(item.category);
+   categories.set(category, (categories.get(category) ?? 0) + 1);
+  }
+  for (const [category, count] of [...categories].sort((a, b) => b[1] - a[1])) {
+   line(results, category.replaceAll("_", " ") + " · " + count);
+  }
+  const details = document.createElement("details");
+  const heading = document.createElement("summary");
+  heading.textContent = "View source files";
+  details.append(heading);
+  results.append(details);
+  records = details;
+ }
  for(const item of data.items){
  if(!item||typeof item!=="object")throw Error("invalid");
- if(id==="accounting")line(results,safe(item.original_name)+" · "+safe(item.category)+" · "+(item.business_processing_complete===true?"Processing marked complete":item.business_processing_complete===false?"Processing pending":"Processing unknown"));
+ if(id==="accounting")line(records,safe(item.original_name)+" · "+safe(item.category)+" · "+(item.business_processing_complete===true?"Processing marked complete":item.business_processing_complete===false?"Processing pending":"Processing unknown"));
  else if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
  else if(id==="claims"){line(results,"Historical report: "+safe(item.report_date));line(results,"Reported total (RM): "+safe(item.reported_total));line(results,"Group total (RM): "+safe(item.group_total));line(results,"Difference (RM): "+safe(item.difference));line(results,"Groups: "+safe(item.group_count)+" · "+safe(item.review_status));}
  else if(id==="petty-cash"){line(results,safe(item.person_name)+" · "+safe(item.records)+" records");line(results,"Historical DR (RM): "+safe(item.dr_total)+" · CR (RM): "+safe(item.cr_total));line(results,safe(item.first_date)+" — "+safe(item.last_date)+" · Bank reconciliation pending: "+safe(item.pending));}
@@ -52,7 +82,6 @@ async function load(){
 window.addEventListener("hashchange",load);
 
 document.querySelectorAll("[data-api-refresh]").forEach(b=>b.addEventListener("click",load));
-void load();
 
 const accountButton = document.createElement("button");
 accountButton.type = "button";
@@ -135,5 +164,99 @@ form.addEventListener("submit", async (event) => {
 window.addEventListener("pagehide", () => {
  signInRequest?.abort();
  if (dialog.open) dialog.close();
- setSession(null);
+ clear();
 });
+window.addEventListener("pageshow", (event) => {
+ if (event.persisted) setSession(readSavedSession());
+});
+
+async function readModule(id, signal) {
+ const response = await fetch(base + id, {
+  headers: { Authorization: "Bearer " + session, Accept: "application/json" },
+  credentials: "omit", cache: "no-store", redirect: "error", signal,
+ });
+ if (!response.ok) return { response };
+ const data = await response.json();
+ if (data.source !== "verified" || data.scope !== (scopes[id] ?? "database_record_counts_only") ||
+     !Array.isArray(data.items) || data.items.length > 100 ||
+     !data.items.every(item => item && typeof item === "object") ||
+     typeof data.asOf !== "string" || !Number.isFinite(Date.parse(data.asOf))) {
+  throw Error("invalid dashboard response");
+ }
+ return { response, data };
+}
+
+const formatCount = new Intl.NumberFormat("en-MY");
+const formatMoney = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" });
+const malaysiaTime = new Intl.DateTimeFormat("en-MY", {
+ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuala_Lumpur",
+});
+const countLabel = (count, singular, plural = singular + "s") =>
+ formatCount.format(count) + " " + (count === 1 ? singular : plural);
+const sum = (items, key) => items.reduce((total, item) => total + Number(item[key]), 0);
+const cards = [
+ ["accounting", "Finance archive", ({ items }) => [
+  countLabel(items.length, "document"), countLabel(items.filter(i => i.business_processing_complete === false).length, "document") + " pending processing · up to 100 records",
+ ]],
+ ["claims", "Claims review", ({ items }) => [
+  countLabel(items.length, "report"), items.length
+   ? "Latest imported " + safe(items[0].report_date) + " · " + formatMoney.format(Number(items[0].reported_total)) + " reported"
+   : "Historical reports requiring review",
+ ]],
+ ["petty-cash", "Petty cash reconciliation", ({ items }) => [
+  countLabel(sum(items, "pending"), "entry", "entries"), "Bank matching pending · up to 100 personnel groups",
+ ]],
+ ["purchasing", "Purchase orders", ({ items }) => [
+  countLabel(items.length, "PO"), countLabel(items.filter(i => i.artifact_count === 0).length, "PO") + " without linked files · imported history, up to 100",
+ ]],
+ ["workers", "Foreign worker roster", ({ items }) => [
+  items.length ? countLabel(items[0].records, "record") : "Unavailable", "Imported roster",
+ ]],
+ ["tasks", "HR review queue", ({ items }) => [
+  items.length ? countLabel(items[0].records, "record") : "Unavailable", "Worker records in the review queue",
+ ]],
+ ["projects", "Project documentation", ({ items }) => [
+  countLabel(sum(items, "records"), "file"), "Active and historical project file index",
+ ]],
+];
+
+async function loadSummary() {
+ const status = document.querySelector("#ken-summary [data-api-status]");
+ const results = document.querySelector("#ken-summary [data-api-results]");
+ if (!session) {
+  status.textContent = "Sign in to see company activity.";
+  return;
+ }
+ const seq = generation;
+ controller = new AbortController();
+ status.textContent = "Loading company activity…";
+ const signal = controller.signal;
+ const responses = await Promise.allSettled(cards.map(([id]) => readModule(id, signal)));
+ if (seq !== generation) return;
+ if (responses.some(result => result.value?.response.status === 401)) {
+  setSession(null);
+  status.textContent = "Session expired. Sign in again.";
+  return;
+ }
+ const timestamps = [];
+ cards.forEach(([id, title, describe], index) => {
+  const data = responses[index].value?.data;
+  const link = document.createElement("a");
+  link.href = "#" + id;
+  link.className = "ken-card";
+  const label = document.createElement("h3");
+  label.textContent = title;
+  const value = document.createElement("strong");
+  const detail = document.createElement("small");
+  [value.textContent, detail.textContent] = data ? describe(data) : ["Unavailable", "Open module for status"];
+  link.append(label, value, detail);
+  results.append(link);
+  if (data) timestamps.push(Date.parse(data.asOf));
+ });
+ status.textContent = timestamps.length
+  ? "Checked " + malaysiaTime.format(Math.min(...timestamps)) + " MYT" +
+    (timestamps.length < cards.length ? " · some modules unavailable" : "")
+  : "Company activity is temporarily unavailable.";
+}
+
+setSession(readSavedSession());
