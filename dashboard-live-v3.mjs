@@ -210,7 +210,7 @@ const cards = [
  ]],
  ["purchasing", "Purchase orders", (data) => [
   Array.isArray(data.projects) ? countLabel(recentActiveOrders(data).length, "PO") : "Unavailable",
-  "Active projects · PO dates in the last 30 days",
+  "Active projects · PO dates in the last 60 days",
  ]],
  ["workers", "Foreign worker roster", ({ items }) => [
   items.length ? countLabel(items[0].records, "record") : "Unavailable", "Imported roster",
@@ -341,7 +341,7 @@ function recentActiveOrders(data) {
  }).formatToParts(new Date(data.asOf));
  const part = type => Number(dateParts.find(value => value.type === type).value);
  const today = Date.UTC(part("year"), part("month") - 1, part("day"));
- const firstDate = new Date(today - 29 * 86400000).toISOString().slice(0, 10);
+ const firstDate = new Date(today - 59 * 86400000).toISOString().slice(0, 10);
  const lastDate = new Date(today).toISOString().slice(0, 10);
  const activeCodes = new Set(data.projects.map(project => project.project.split(" - ", 1)[0]));
  return data.items.filter(item => activeCodes.has(item.project_code) &&
@@ -370,8 +370,13 @@ function renderActivePurchasing(results, data) {
   results.append(heading);
   const code = project.project.split(" - ", 1)[0];
   const orders = recent.filter(item => item.project_code === code);
-  if (orders.length) renderPurchaseOrders(results, orders);
-  else line(results, "No PO dated within the last 30 days.");
+  if (orders.length) {
+   renderPurchaseOrders(results, orders);
+   if (project.coverage_complete !== true) line(results, "Known records · source reconciliation incomplete.");
+  }
+  else line(results, project.coverage_complete === true
+   ? "No PO dated within the last 60 days."
+   : "Source reconciliation incomplete. No verified PO yet.");
  }
 }
 
