@@ -291,19 +291,65 @@ function renderPurchaseOrders(results, items) {
  for (const item of ordered) {
   const row = body.insertRow();
   const company = row.insertCell();
-  company.textContent = supplierLabel(item.supplier);
+  addDocumentButton(company, supplierLabel(item.supplier), item, false);
   if (typeof item.supplier === "string") company.title = item.supplier;
-  row.insertCell().textContent = safe(item.po_number);
+  addDocumentButton(row.insertCell(), safe(item.po_number), item, false);
   const receipt = row.insertCell();
   const receivedDate = item.do_received_date;
   if (typeof receivedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(receivedDate)) {
    const [year, month, day] = receivedDate.split("-");
-   receipt.textContent = day + "/" + month + "/" + year;
+   addDocumentButton(receipt, day + "/" + month + "/" + year, item, true);
   } else {
-   receipt.textContent = item.do_received === false ? "Not received" : "Unverified";
+   addDocumentButton(receipt, item.do_received === false ? "Not received" : "Unverified", item, true);
   }
  }
  results.append(table);
+}
+
+function addDocumentButton(cell, label, item, deliveryOnly) {
+ const button = document.createElement("button");
+ button.type = "button";
+ button.className = "quiet";
+ button.textContent = label;
+ button.setAttribute("aria-label", label + " · " + (deliveryOnly ? "DO" : "PO") + " documents");
+ button.addEventListener("click", () => showOriginalDocuments(item, deliveryOnly));
+ cell.append(button);
+}
+
+function showOriginalDocuments(item, deliveryOnly) {
+ const modal = document.createElement("dialog");
+ modal.setAttribute("aria-labelledby", "po-document-title");
+ const title = document.createElement("h2");
+ title.id = "po-document-title";
+ title.textContent = (deliveryOnly ? "DO · " : "PO · ") + safe(item.po_number);
+ modal.append(title);
+ const documents = Array.isArray(item.original_documents) ? item.original_documents : [];
+ const variants = deliveryOnly ? ["DO"] : ["OFFICE", "SITE"];
+ const list = document.createElement("ul");
+ for (const documentInfo of documents) {
+  if (!documentInfo || !variants.includes(documentInfo.variant) || typeof documentInfo.url !== "string") continue;
+  let url;
+  try { url = new URL(documentInfo.url); } catch { continue; }
+  if (!url || url.origin !== "https://onedrive.live.com" || url.username || url.password) continue;
+  const entry = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = url.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = documentInfo.variant === "DO" ? "Open original DO" : "Open original PO · " + documentInfo.variant;
+  entry.append(link);
+  list.append(entry);
+ }
+ if (list.childElementCount) modal.append(list);
+ else line(modal, deliveryOnly ? "No verified DO document is linked to this PO." : "No original PO document is linked.");
+ const close = document.createElement("button");
+ close.type = "button";
+ close.textContent = "Close";
+ close.addEventListener("click", () => modal.close());
+ modal.addEventListener("close", () => modal.remove(), { once: true });
+ modal.append(close);
+ document.body.append(modal);
+ modal.showModal();
 }
 
 setSession(readSavedSession());
