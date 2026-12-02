@@ -23,3 +23,11 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(calc(100% - 26p
 .ken-card small{color:#b9c5c1;overflow-wrap:anywhere}
 .module-detail details{margin-bottom:1rem}
 .module-detail summary{min-height:44px;align-content:center;cursor:pointer;color:#94e1d2}
+
+.po-do-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:clamp(.81rem,3.7vw,.96rem);margin:8px 0 16px}
+.po-do-table th,.po-do-table td{padding:10px 5px;border-bottom:1px solid #34413e;text-align:left;overflow-wrap:anywhere}
+.po-do-table th{color:#94e1d2;font-weight:700}
+.po-do-table th:first-child{width:30%}
+.po-do-table th:nth-child(2){width:40%}
+.po-do-table td:nth-child(2){font-variant-numeric:tabular-nums;font-weight:650}
+.po-do-table td:last-child{color:#b9c5c1;font-variant-numeric:tabular-nums}
