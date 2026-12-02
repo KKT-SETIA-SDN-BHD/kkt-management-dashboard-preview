@@ -42,11 +42,11 @@ async function load(){
  if(!data)throw Error("unavailable");
  const expected = data.scope;
  status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
- if(!data.items.length)line(results,"No records returned.");
  if (id === "purchasing") {
-  if (data.items.length) renderPurchaseOrders(results, data.items);
+  renderActivePurchasing(results, data);
   return;
  }
+ if(!data.items.length)line(results,"No records returned.");
  let records = results;
  if (id === "accounting" && data.items.length) {
   const categories = new Map();
@@ -208,8 +208,9 @@ const cards = [
  ["petty-cash", "Petty cash reconciliation", ({ items }) => [
   countLabel(sum(items, "pending"), "entry", "entries"), "Bank matching pending · up to 100 personnel groups",
  ]],
- ["purchasing", "Purchase orders", ({ items }) => [
-  countLabel(items.length, "PO"), countLabel(items.filter(i => i.artifact_count === 0).length, "PO") + " without linked files · imported history, up to 100",
+ ["purchasing", "PO / DO updates", ({ projects }) => [
+  Array.isArray(projects) ? countLabel(sum(projects, "update_count"), "PDF update") : "Unavailable",
+  "Active projects · last 30 days",
  ]],
  ["workers", "Foreign worker roster", ({ items }) => [
   items.length ? countLabel(items[0].records, "record") : "Unavailable", "Imported roster",
@@ -323,6 +324,56 @@ function addDocumentLink(cell, label, documents, variants) {
    cell.replaceChildren(link);
    return;
   }
+ }
+}
+
+function renderActivePurchasing(results, data) {
+ if (!Array.isArray(data.projects)) {
+  line(results, "Active project updates are temporarily unavailable.");
+  return;
+ }
+ if (!data.projects.length) {
+  line(results, "No active projects found in the company file index.");
+  return;
+ }
+ const dateParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+ }).formatToParts(new Date(data.asOf));
+ const part = type => Number(dateParts.find(value => value.type === type).value);
+ const today = Date.UTC(part("year"), part("month") - 1, part("day"));
+ const firstDate = new Date(today - 29 * 86400000).toISOString().slice(0, 10);
+ const lastDate = new Date(today).toISOString().slice(0, 10);
+ for (const project of data.projects) {
+  if (typeof project?.project !== "string" || !Array.isArray(project.updates)) continue;
+  const heading = document.createElement("h3");
+  heading.textContent = project.project;
+  results.append(heading);
+  const code = project.project.split(" - ", 1)[0];
+  const orders = data.items.filter(item => item.project_code === code &&
+   [item.source_date, item.do_received_date].some(date => typeof date === "string" && date >= firstDate && date <= lastDate));
+  if (orders.length) renderPurchaseOrders(results, orders);
+  if (!project.updates.length) {
+   if (!orders.length) line(results, "No PO / DO activity in the last 30 days.");
+   continue;
+  }
+  const table = document.createElement("table");
+  table.className = "po-do-table";
+  table.setAttribute("aria-label", project.project + " file updates");
+  const header = table.createTHead().insertRow();
+  for (const label of ["Type", "PDF", "Updated (MYT)"]) {
+   const cell = document.createElement("th");
+   cell.scope = "col";
+   cell.textContent = label;
+   header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const file of project.updates) {
+   const row = body.insertRow();
+   row.insertCell().textContent = safe(file.kind);
+   addDocumentLink(row.insertCell(), safe(file.name), [{ variant: file.kind, url: file.url }], [file.kind]);
+   row.insertCell().textContent = malaysiaTime.format(new Date(file.updated_at));
+  }
+  results.append(table);
  }
 }
 
