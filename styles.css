@@ -62,3 +62,6 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(calc(100% - 26p
 #ken-actions li a{display:flex;align-items:center;min-height:44px;padding:8px 0;color:#b5eada;text-underline-offset:3px}
 .module-menu .menu-heading{margin-top:18px}
 @media(max-width:380px){.module-menu .top-in{gap:8px}.module-menu .brand{font-size:15px;gap:9px}.module-menu .brand span{font-size:19px;padding:9px}.module-menu .module-detail{padding:13px}.ken-heading{gap:8px}}
+
+.document-search{width:100%;min-height:44px;padding:8px 12px;margin:0 0 8px;border:1px solid #71828d;border-radius:8px;background:#101414;color:inherit;font:inherit}
+#documents .finance-record h3{overflow-wrap:anywhere}
