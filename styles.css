@@ -49,3 +49,16 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(calc(100% - 26p
 .finance-fields>div{padding:9px 10px;min-width:0;background:#151c1b}
 .finance-fields dt{color:#b9c5c1;font-size:.76rem}
 .finance-fields dd{color:#f4f7f5;font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums}
+
+.module-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}
+.module-toolbar .module-back{margin:0;text-underline-offset:4px}
+.module-toolbar .quiet{flex:none}
+.module-menu .module-detail h2{font-size:clamp(1.35rem,5vw,1.75rem);margin-bottom:12px}
+.module-detail [data-api-status]{color:#a9b8b5;font-size:.83rem}
+#ken-actions:not(:empty){background:#151c1b;border:1px solid #34413e;border-radius:14px;margin:14px 0;padding:12px}
+#ken-actions h2{margin:0 0 4px;font-size:1rem;color:#f4f7f5}
+#ken-actions ul{list-style:none;margin:0;padding:0}
+#ken-actions li+li{border-top:1px solid #34413e}
+#ken-actions li a{display:flex;align-items:center;min-height:44px;padding:8px 0;color:#b5eada;text-underline-offset:3px}
+.module-menu .menu-heading{margin-top:18px}
+@media(max-width:380px){.module-menu .top-in{gap:8px}.module-menu .brand{font-size:15px;gap:9px}.module-menu .brand span{font-size:19px;padding:9px}.module-menu .module-detail{padding:13px}.ken-heading{gap:8px}}
