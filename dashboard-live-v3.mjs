@@ -453,10 +453,10 @@ function renderDocumentRegister(results, items) {
  search.setAttribute("aria-label", search.placeholder);
  search.className = "document-search";
  const note = document.createElement("p");
- note.textContent = "Search the loaded index (up to 100 files). Dates reflect OneDrive file changes.";
+ note.textContent = "Search up to 100 indexed files. Verified document dates appear newest first. Files awaiting date verification appear last.";
  const entries = document.createElement("div");
  results.append(search, note, entries);
- const files = [...items].sort((a, b) => (Date.parse(b.modified_at) || 0) - (Date.parse(a.modified_at) || 0));
+ const files = newestFirst(items, item => item.document_date);
  const render = () => {
   entries.replaceChildren();
   const query = search.value.trim().toLowerCase();
@@ -466,10 +466,9 @@ function renderDocumentRegister(results, items) {
    const filename = safe(item.original_name);
    const title = filename.replace(/--[A-F0-9]{12}(?=\.[^.]+$)/i, "");
    const type = filename.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase() ?? "File";
-   const modified = Date.parse(item.modified_at);
    const record = financeRecord(title, [
     ["Type", type], ["Archive section", item.archive_section],
-    ["OneDrive updated (MYT)", Number.isFinite(modified) ? malaysiaTime.format(new Date(modified)) : null],
+    ["Document date", item.document_date ?? "Awaiting verification"],
    ]);
    record.title = filename;
    addDocumentLink(record.querySelector("h3"), title, [{variant:"ORIGINAL",url:item.original_url}], ["ORIGINAL"]);
