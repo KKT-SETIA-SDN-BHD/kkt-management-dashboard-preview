@@ -48,7 +48,10 @@ async function load(){
   return;
  }
  if(!data.items.length)line(results,"No records returned.");
- for(const item of data.items){
+ const items = id === "claims" ? newestFirst(data.items, item => item.report_date)
+  : id === "petty-cash" ? newestFirst(data.items, item => item.last_date)
+  : data.items;
+ for(const item of items){
  if(!item||typeof item!=="object")throw Error("invalid");
  if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
  else if(id==="claims")results.append(financeRecord("Report · " + safe(item.report_date), [
@@ -56,10 +59,10 @@ async function load(){
  ["Difference", amount(item.difference)], ["Groups", item.group_count],
  ["Review", safe(item.review_status).replaceAll("_", " ")],
  ]));
- else if(id==="petty-cash")results.append(financeRecord(safe(item.person_name), [
+ else if(id==="petty-cash")results.append(financeRecord(safe(item.person_name) + " · " + safe(item.last_date), [
+ ["Last transaction", item.last_date], ["First transaction", item.first_date],
  ["Records", item.records], ["Awaiting bank match", item.pending],
  ["Historical debit", amount(item.dr_total)], ["Historical credit", amount(item.cr_total)],
- ["First record", item.first_date], ["Last record", item.last_date],
  ]));
  else line(results,safe(item.label)+": "+safe(item.records));
  }
@@ -397,6 +400,13 @@ function renderActivePurchasing(results, data) {
  }
 }
 
+function newestFirst(records, dateOf) {
+ return records.map(record => {
+  const date = dateOf(record);
+  return { record, date: typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "" };
+ }).sort((left, right) => right.date.localeCompare(left.date)).map(entry => entry.record);
+}
+
 function amount(value, format = formatMoney) {
  if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
  return format.format(Number(value));
@@ -434,19 +444,20 @@ function renderPayables(results, data) {
  line(results, "UBS balance date: " + safe(data.snapshot.as_of));
  if (data.snapshot.imported_at) line(results, "Last import: " + malaysiaTime.format(new Date(data.snapshot.imported_at)) + " MYT");
  if (!data.payables.length) line(results, "No outstanding balances in this UBS report.");
- for (const supplier of data.payables) {
+ const suppliers = data.payables.map(supplier => ({...supplier, bills: newestFirst(supplier.bills, bill => bill.date)}));
+ for (const supplier of newestFirst(suppliers, entry => entry.bills[0]?.date)) {
   const money = new Intl.NumberFormat("en-MY", {style:"currency",currency:supplier.currency});
   const details = document.createElement("details");
   const title = document.createElement("summary");
   details.className = "finance-record";
-  title.textContent = supplier.supplier_name + " · " + amount(supplier.balance, money);
+  title.textContent = (supplier.bills[0]?.date ?? "Date unavailable") + " · " + supplier.supplier_name + " · " + amount(supplier.balance, money);
   details.append(title, financeFields([
    ["Overdue", amount(supplier.overdue, money)],
    ["Oldest due", supplier.oldest_overdue],
    ["Due date unavailable", amount(supplier.unknown_due, money)],
   ]));
   for (const bill of supplier.bills) {
-   details.append(financeRecord("Bill " + safe(bill.number), [
+   details.append(financeRecord(safe(bill.date) + " · Bill " + safe(bill.number), [
     ["Bill date", bill.date], ["Due date", bill.due], ["Outstanding", amount(bill.balance, money)],
    ]));
   }
