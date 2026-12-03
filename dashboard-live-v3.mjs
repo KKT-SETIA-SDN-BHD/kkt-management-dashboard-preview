@@ -51,8 +51,16 @@ async function load(){
  for(const item of data.items){
  if(!item||typeof item!=="object")throw Error("invalid");
  if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
- else if(id==="claims"){line(results,"Historical report: "+safe(item.report_date));line(results,"Reported total (RM): "+safe(item.reported_total));line(results,"Group total (RM): "+safe(item.group_total));line(results,"Difference (RM): "+safe(item.difference));line(results,"Groups: "+safe(item.group_count)+" · "+safe(item.review_status));}
- else if(id==="petty-cash"){line(results,safe(item.person_name)+" · "+safe(item.records)+" records");line(results,"Historical DR (RM): "+safe(item.dr_total)+" · CR (RM): "+safe(item.cr_total));line(results,safe(item.first_date)+" — "+safe(item.last_date)+" · Bank reconciliation pending: "+safe(item.pending));}
+ else if(id==="claims")results.append(financeRecord("Report · " + safe(item.report_date), [
+ ["Reported total", amount(item.reported_total)], ["Group total", amount(item.group_total)],
+ ["Difference", amount(item.difference)], ["Groups", item.group_count],
+ ["Review", safe(item.review_status).replaceAll("_", " ")],
+ ]));
+ else if(id==="petty-cash")results.append(financeRecord(safe(item.person_name), [
+ ["Records", item.records], ["Awaiting bank match", item.pending],
+ ["Historical debit", amount(item.dr_total)], ["Historical credit", amount(item.cr_total)],
+ ["First record", item.first_date], ["Last record", item.last_date],
+ ]));
  else line(results,safe(item.label)+": "+safe(item.records));
  }
  if(id==="documents")line(results,"Latest up to 100 eligible index records; full browsing not yet enabled.");
@@ -389,6 +397,35 @@ function renderActivePurchasing(results, data) {
  }
 }
 
+function amount(value, format = formatMoney) {
+ if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
+ return format.format(Number(value));
+}
+
+function financeFields(fields) {
+ const list = document.createElement("dl");
+ list.className = "finance-fields";
+ for (const [label, value] of fields) {
+  const cell = document.createElement("div");
+  const term = document.createElement("dt");
+  const definition = document.createElement("dd");
+  term.textContent = label;
+  definition.textContent = value == null || value === "" ? "—" : safe(value);
+  cell.append(term, definition);
+  list.append(cell);
+ }
+ return list;
+}
+
+function financeRecord(title, fields) {
+ const record = document.createElement("article");
+ record.className = "finance-record";
+ const heading = document.createElement("h3");
+ heading.textContent = title;
+ record.append(heading, financeFields(fields));
+ return record;
+}
+
 function renderPayables(results, data) {
  if (!data.snapshot || !Array.isArray(data.payables)) {
   line(results, "Awaiting a reconciled UBS creditor ageing report.");
@@ -401,14 +438,17 @@ function renderPayables(results, data) {
   const money = new Intl.NumberFormat("en-MY", {style:"currency",currency:supplier.currency});
   const details = document.createElement("details");
   const title = document.createElement("summary");
-  title.textContent = supplier.supplier_name + " · " + money.format(Number(supplier.balance));
-  details.append(title);
-  line(details, "Overdue: " + money.format(Number(supplier.overdue)));
-  if (supplier.oldest_overdue) line(details, "Oldest due: " + supplier.oldest_overdue);
-  if (Number(supplier.unknown_due) > 0) line(details, "Due date unavailable: " + money.format(Number(supplier.unknown_due)));
+  details.className = "finance-record";
+  title.textContent = supplier.supplier_name + " · " + amount(supplier.balance, money);
+  details.append(title, financeFields([
+   ["Overdue", amount(supplier.overdue, money)],
+   ["Oldest due", supplier.oldest_overdue],
+   ["Due date unavailable", amount(supplier.unknown_due, money)],
+  ]));
   for (const bill of supplier.bills) {
-   line(details, safe(bill.number) + " · Bill " + safe(bill.date) + " · Due " +
-    safe(bill.due) + " · " + money.format(Number(bill.balance)));
+   details.append(financeRecord("Bill " + safe(bill.number), [
+    ["Bill date", bill.date], ["Due date", bill.due], ["Outstanding", amount(bill.balance, money)],
+   ]));
   }
   results.append(details);
  }
