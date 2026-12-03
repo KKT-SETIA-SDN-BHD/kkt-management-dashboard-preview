@@ -41,3 +41,11 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(calc(100% - 26p
 #purchasing .po-do-table td.po-revised a{color:inherit}
 .po-revision-label{display:block;font-size:.72em;font-weight:650}
 #purchasing .po-revised-legend{color:#ffe4a4;font-size:.85rem}
+
+.module-detail .finance-record{padding:0;margin:12px 0;border:1px solid #34413e}
+.finance-record>h3,.module-detail .finance-record>summary{margin:0;padding:9px 12px;background:#1d2927;font-size:.94rem;font-weight:700}
+.finance-record .finance-record{margin:10px}
+.finance-record dl.finance-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:0;background:#34413e;border-top:1px solid #34413e}
+.finance-fields>div{padding:9px 10px;min-width:0;background:#151c1b}
+.finance-fields dt{color:#b9c5c1;font-size:.76rem}
+.finance-fields dd{color:#f4f7f5;font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums}
