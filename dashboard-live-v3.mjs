@@ -392,6 +392,14 @@ function renderActivePurchasing(results, data) {
   const code = project.project.split(" - ", 1)[0];
   const orders = recent.filter(item => item.project_code === code);
   if (orders.length) {
+   const priced = orders.filter(order => order.reported_total != null && order.reported_total !== "" && Number.isFinite(Number(order.reported_total)));
+   const withoutPdf = orders.filter(order => !order.original_documents?.some(file => file.variant === "OFFICE" || file.variant === "SITE")).length;
+   results.append(financeRecord("PO summary · last 60 days", [
+    ["Indexed purchase orders", orders.length],
+    ["Reported total · known amounts", priced.length ? amount(sum(priced, "reported_total")) : null],
+    ["Amount unavailable", orders.length - priced.length],
+    ["Original PO link unavailable", withoutPdf],
+   ]));
    renderPurchaseOrders(results, orders);
    if (project.coverage_complete !== true) line(results, "Known records · source reconciliation incomplete.");
   }
@@ -441,7 +449,7 @@ function financeRecord(title, fields) {
 function renderDocumentRegister(results, items) {
  const search = document.createElement("input");
  search.type = "search";
- search.placeholder = "Search filename or file type";
+ search.placeholder = "Search filename, folder or file type";
  search.setAttribute("aria-label", search.placeholder);
  search.className = "document-search";
  const note = document.createElement("p");
@@ -452,7 +460,7 @@ function renderDocumentRegister(results, items) {
  const render = () => {
   entries.replaceChildren();
   const query = search.value.trim().toLowerCase();
-  const matched = files.filter(item => safe(item.original_name).toLowerCase().includes(query));
+  const matched = files.filter(item => [item.original_name, item.archive_section].some(value => safe(value).toLowerCase().includes(query)));
   if (!matched.length) line(entries, query ? "No matching files in the loaded index." : "No files in the loaded index.");
   for (const item of matched) {
    const filename = safe(item.original_name);
@@ -460,10 +468,11 @@ function renderDocumentRegister(results, items) {
    const type = filename.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase() ?? "File";
    const modified = Date.parse(item.modified_at);
    const record = financeRecord(title, [
-    ["Type", type],
+    ["Type", type], ["Archive section", item.archive_section],
     ["OneDrive updated (MYT)", Number.isFinite(modified) ? malaysiaTime.format(new Date(modified)) : null],
    ]);
    record.title = filename;
+   addDocumentLink(record.querySelector("h3"), title, [{variant:"ORIGINAL",url:item.original_url}], ["ORIGINAL"]);
    entries.append(record);
   }
  };
