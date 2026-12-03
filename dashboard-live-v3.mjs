@@ -42,6 +42,7 @@ async function load(){
  if(!data)throw Error("unavailable");
  const expected = data.scope;
  status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
+ if (id === "documents") { renderDocumentRegister(results, data.items); return; }
  if (id === "accounting") { renderPayables(results, data); return; }
  if (id === "purchasing") {
   renderActivePurchasing(results, data);
@@ -53,8 +54,8 @@ async function load(){
   : data.items;
  for(const item of items){
  if(!item||typeof item!=="object")throw Error("invalid");
- if(id==="documents")line(results,safe(item.original_name)+" · "+safe(item.modified_at));
- else if(id==="claims")results.append(financeRecord("Report · " + safe(item.report_date), [
+
+ if(id==="claims")results.append(financeRecord("Report · " + safe(item.report_date), [
  ["Reported total", amount(item.reported_total)], ["Group total", amount(item.group_total)],
  ["Difference", amount(item.difference)], ["Groups", item.group_count],
  ["Review", safe(item.review_status).replaceAll("_", " ")],
@@ -434,6 +435,40 @@ function financeRecord(title, fields) {
  heading.textContent = title;
  record.append(heading, financeFields(fields));
  return record;
+}
+
+
+function renderDocumentRegister(results, items) {
+ const search = document.createElement("input");
+ search.type = "search";
+ search.placeholder = "Search filename or file type";
+ search.setAttribute("aria-label", search.placeholder);
+ search.className = "document-search";
+ const note = document.createElement("p");
+ note.textContent = "Search the loaded index (up to 100 files). Dates reflect OneDrive file changes.";
+ const entries = document.createElement("div");
+ results.append(search, note, entries);
+ const files = [...items].sort((a, b) => (Date.parse(b.modified_at) || 0) - (Date.parse(a.modified_at) || 0));
+ const render = () => {
+  entries.replaceChildren();
+  const query = search.value.trim().toLowerCase();
+  const matched = files.filter(item => safe(item.original_name).toLowerCase().includes(query));
+  if (!matched.length) line(entries, query ? "No matching files in the loaded index." : "No files in the loaded index.");
+  for (const item of matched) {
+   const filename = safe(item.original_name);
+   const title = filename.replace(/--[A-F0-9]{12}(?=\.[^.]+$)/i, "");
+   const type = filename.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase() ?? "File";
+   const modified = Date.parse(item.modified_at);
+   const record = financeRecord(title, [
+    ["Type", type],
+    ["OneDrive updated (MYT)", Number.isFinite(modified) ? malaysiaTime.format(new Date(modified)) : null],
+   ]);
+   record.title = filename;
+   entries.append(record);
+  }
+ };
+ search.addEventListener("input", render);
+ render();
 }
 
 function renderPayables(results, data) {
