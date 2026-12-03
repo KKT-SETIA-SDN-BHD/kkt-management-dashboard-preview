@@ -73,6 +73,17 @@ async function load(){
  if(id==="property")line(results,"Company-classified asset/property file index only. Not a property register, rental income, rent balance or private portfolio.");
  if(id==="projects")line(results,"File classification counts only; not project master records or project status.");
  if(expected==="database_record_counts_only")line(results,"Record counts only; not completed business validation or live health.");
+ if(id==="system"){
+  const heading=document.createElement("h3");heading.textContent="Cloudflare worker health";results.append(heading);
+  const allowedLabels=new Set(["Cloudflare Staging","Cloudflare Production"]);
+  const allowedStates=new Set(["healthy","unavailable","unexpected_response"]);
+  const health=Array.isArray(data.health)?data.health:[];
+  if(health.length===2&&new Set(health.map(h=>h?.label)).size===2&&health.every(h=>h&&allowedLabels.has(h.label)&&allowedStates.has(h.status)&&h.scope==="worker_only"&&typeof h.checkedAt==="string"&&Number.isFinite(Date.parse(h.checkedAt)))){
+   for(const h of health)line(results,h.label+": "+h.status.replaceAll("_"," ")+" · "+malaysiaTime.format(new Date(h.checkedAt)));
+   line(results,"Worker liveness only. Not a business gateway or end-to-end authentication test.");
+  }else line(results,"Live worker health unavailable. No simulated status displayed.");
+ }
+
  }catch(e){if(seq===generation){results.replaceChildren();status.textContent="Data unavailable. No fallback data displayed.";}}
 }
 window.addEventListener("hashchange",load);
