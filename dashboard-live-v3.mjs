@@ -43,7 +43,11 @@ async function load(){
  const expected = data.scope;
  status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
  if (id === "documents") { renderDocumentRegister(results, data.items); return; }
- if (id === "accounting") { renderPayables(results, data); return; }
+ if (id === "accounting") {
+  renderPayables(results, data);
+  renderHlbStatements(results, data.hlbStatements);
+  return;
+ }
  if (id === "purchasing") {
   renderActivePurchasing(results, data);
   return;
@@ -520,3 +524,21 @@ function renderPayables(results, data) {
 }
 
 setSession(readSavedSession());
+
+function renderHlbStatements(results, statements) {
+ if (!Array.isArray(statements) || statements.length === 0) return;
+ const heading = document.createElement("h3");
+ heading.textContent = "HLB statement summaries";
+ results.append(heading);
+ line(results, "Historical statement periods · UBS reconciliation pending");
+ for (const statement of statements) {
+  results.append(financeRecord(safe(statement.period_start) + " to " + safe(statement.period_end), [
+   ["Transactions", statement.transaction_count],
+   ["Opening balance", amount(statement.opening_balance)],
+   ["Deposits", amount(statement.deposits)],
+   ["Withdrawals", amount(statement.withdrawals)],
+   ["Closing balance at statement date", amount(statement.closing_balance)],
+   ["Source SHA-256", statement.source_sha256],
+  ]));
+ }
+}
