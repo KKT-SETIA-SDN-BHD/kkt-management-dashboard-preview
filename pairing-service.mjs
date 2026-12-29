@@ -18,8 +18,8 @@ export function pairingService(base) {
   if(!r.ok||!r.headers.get('cache-control')?.split(',').some(v=>v.trim().toLowerCase()==='no-store'))return {authorized:false}
   if(!start){
    const data=await r.json()
-   if(data.authorized!==true||!['ready','pairing','connected'].includes(data.state))return {authorized:false}
-   return {authorized:true,state:data.state,verified:data.verified===true}
+   if(data.authorized!==true||!['ready','pairing','restoring','connected','unavailable'].includes(data.state))return {authorized:false}
+   return {authorized:true,state:data.state==='restoring'?'pairing':data.state,verified:data.verified===true}
   }
   const expiresAt=Number(r.headers.get('x-qr-expires-at'))
   const remaining=expiresAt-Date.now()
