@@ -1,0 +1,20 @@
+name: Dashboard browser acceptance
+on:
+  pull_request:
+    paths: ['index.html','styles.css','dashboard-live-v3.mjs','tests/dashboard.py','.github/workflows/dashboard-acceptance.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check dashboard-live-v3.mjs
+      - run: python3 -m pip install playwright
+      - run: python3 tests/dashboard.py

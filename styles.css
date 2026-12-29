@@ -65,3 +65,33 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(calc(100% - 26p
 
 .document-search{width:100%;min-height:44px;padding:8px 12px;margin:0 0 8px;border:1px solid #71828d;border-radius:8px;background:#101414;color:inherit;font:inherit}
 #documents .finance-record h3{overflow-wrap:anywhere}
+
+/* Fusion management shell */
+.module-menu{--bg:#f5f5f2;--surface:#fff;--fg:#202724;--sub:#51605b;--edge:#dddeda;--accent:#855909;--panel:#fff7df;color-scheme:light;background:var(--bg);color:var(--fg)}
+[data-mode=dark] .module-menu{--bg:#101617;--surface:#192123;--fg:#f8f7f1;--sub:#bac5c5;--edge:#344145;--accent:#ecc46b;--panel:#29261c;color-scheme:dark}
+.module-menu .top{background:var(--surface);border-color:var(--edge)}
+.module-menu .top-in,.module-menu main,.module-menu footer{max-width:1160px;margin-inline:auto}
+.module-menu .top-in{display:flex;gap:14px;flex-wrap:wrap;padding:12px 18px}
+.module-menu .brand,.module-menu .ken-card,.module-menu .module-tile,.module-menu .module-detail,.module-menu #ken-actions h2,.module-menu .ken-card h3,.module-menu .menu-heading{color:var(--fg)}
+.module-menu .brand span{background:#e4bb60;color:#211a0d;letter-spacing:-1px}
+.prefs{margin-left:auto;display:flex;gap:8px}
+.module-menu .quiet,.module-menu select,.module-menu .document-search{border:1px solid var(--edge);color:var(--fg);background:var(--surface);border-radius:10px;min-height:42px;font:inherit;font-size:14px;padding:7px 12px}
+.module-menu .top-in>button{background:var(--fg);color:var(--bg);font-weight:600}
+.module-menu .module-tile,.module-menu .module-detail,.module-menu #ken-actions,.module-menu .ken-card,.module-menu .finance-record{background:var(--surface);border:1px solid var(--edge);border-radius:13px}
+.module-menu .module-tile{aspect-ratio:auto;min-height:116px;padding:14px}
+.module-menu .module-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.module-menu main{padding:32px 20px}
+.module-menu .module-tile svg,.module-menu .ken-card strong,.module-menu .module-back,.module-menu .module-detail summary,.module-menu #ken-actions li a,.module-menu .po-do-table th,.module-menu #purchasing .po-do-table a{color:var(--accent)}
+.module-menu .module-tile:hover,.module-menu .ken-card:hover{border-color:var(--accent);background:var(--panel)}
+.module-menu .brand small,.module-menu footer,.module-menu .ken-card small,.module-menu .module-detail p,.module-menu .finance-fields dt,.module-menu .po-do-table td:last-child,.module-menu #ken-summary [data-api-status],.module-menu .module-detail [data-api-status]{color:var(--sub)}
+.module-menu .finance-fields dd,.module-menu .finance-record h3{color:var(--fg)}
+.module-menu .finance-record[hidden]{display:none}
+.module-menu #ken-actions li+li{border-color:var(--edge)}
+.module-menu .financial,.module-menu .ken-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.module-menu .financial:not(:empty){margin:20px 0}
+.module-menu .financial .ken-card{padding:20px;border-top:3px solid #d6ab54}
+.module-menu .financial strong{font-size:clamp(1.2rem,2.2vw,1.8rem);overflow-wrap:anywhere}
+.module-menu .module-detail select{margin:6px 0 18px}
+.module-menu :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.module-menu #purchasing .po-do-table th,.module-menu #purchasing .po-do-table tbody tr:nth-child(even){background:var(--panel)}
+@media(max-width:740px){.module-menu .module-grid,.module-menu .ken-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.module-menu .financial{grid-template-columns:minmax(0,1fr);gap:10px}.module-menu .financial .ken-card{padding:14px}.module-menu main{padding:20px 14px}.module-menu .top-in{padding:10px 12px;gap:6px}.module-menu .brand{font-size:14px;gap:7px}.module-menu .brand span{font-size:16px;padding:9px}.module-menu .quiet,.module-menu select{padding:6px 8px;font-size:13px}.module-menu .module-tile{font-size:14px;min-height:94px}.module-menu .prefs select{max-width:84px}.module-menu .prefs{gap:4px}.module-menu .top-in>button{margin-left:auto}.module-menu .brand small{font-size:10px}}
