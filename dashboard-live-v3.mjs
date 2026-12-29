@@ -1,3 +1,4 @@
+import {mountPairing} from './whatsapp-pairing.mjs'
 // Read-only dashboard using the existing KKT management account.
 const authBase = "https://pejlmgmpgihbhoqxmdrp.supabase.co/auth/v1/";
 const publishableKey = "sb_publishable_fbQKwuFYgxDNLwdBkemhAA_uE9WE-pS";
@@ -15,8 +16,11 @@ function readSavedSession() {
  try { return sessionStorage.getItem(sessionKey); } catch { return null; }
 }
 function clear(){generation++;controller?.abort();controller=null;for(const section of document.querySelectorAll("[data-api-results]"))section.replaceChildren();for(const status of document.querySelectorAll("[data-api-status]"))status.textContent="Secure session required. No business data displayed.";}
+// Leave unbound until a Director-authorized service passes Staging.
+const refreshPairing=mountPairing(document.querySelector('#system'),()=>session,null)
 function setSession(accessToken) {
  session = accessToken;
+ refreshPairing();
  try {
   if (session) sessionStorage.setItem(sessionKey, session);
   else sessionStorage.removeItem(sessionKey);
