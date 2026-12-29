@@ -82,6 +82,19 @@ async function load(){
  if(id==="projects")line(results,"File classification counts only; not project master records or project status.");
  if(expected==="database_record_counts_only")line(results,"Record counts only; not completed business validation or live health.");
  if(id==="system"){
+  const access=document.createElement("p");
+  access.textContent="Checking Director access…";
+  results.append(access);
+  const activeSession=session;
+  fetch(base+"director-status",{cache:"no-store",redirect:"error",headers:{Authorization:"Bearer "+activeSession}})
+   .then(r=>{if(!r.ok)throw Error();return r.json()})
+   .then(state=>{
+    if(activeSession!==session||!access.isConnected)return;
+    access.textContent=state.director===true
+     ?"Director verified · WhatsApp pairing not yet available"
+     :"Director access inactive · Microsoft identity verification required for WhatsApp pairing";
+   }).catch(()=>{access.textContent="Director status unavailable · Pairing locked"});
+
   const heading=document.createElement("h3");heading.textContent="Cloudflare worker health";results.append(heading);
   const allowedLabels=new Set(["Cloudflare Staging","Cloudflare Production"]);
   const allowedStates=new Set(["healthy","unavailable","unexpected_response"]);
