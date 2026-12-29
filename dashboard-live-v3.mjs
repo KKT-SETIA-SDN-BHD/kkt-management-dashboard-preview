@@ -16,8 +16,8 @@ function readSavedSession() {
  try { return sessionStorage.getItem(sessionKey); } catch { return null; }
 }
 function clear(){generation++;controller?.abort();controller=null;for(const section of document.querySelectorAll("[data-api-results]"))section.replaceChildren();for(const status of document.querySelectorAll("[data-api-status]"))status.textContent="Secure session required. No business data displayed.";}
-// Leave unbound until a Director-authorized service passes Staging.
-const refreshPairing=mountPairing(document.querySelector('#system'),()=>session,null)
+import {pairingService} from './pairing-service.mjs'
+const refreshPairing=mountPairing(document.querySelector('#system'),()=>session,pairingService(base))
 function setSession(accessToken) {
  session = accessToken;
  refreshPairing();
@@ -91,7 +91,7 @@ async function load(){
    .then(state=>{
     if(activeSession!==session||!access.isConnected)return;
     access.textContent=state.director===true
-     ?"Director verified · WhatsApp pairing not yet available"
+     ?(state.pairingAvailable===true?"Director verified":"Director verified · WhatsApp pairing not yet available")
      :"Director access inactive · Microsoft identity verification required for WhatsApp pairing";
    }).catch(()=>{access.textContent="Director status unavailable · Pairing locked"});
 
