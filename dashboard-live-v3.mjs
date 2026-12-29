@@ -1,3 +1,69 @@
+const locale = document.querySelector('#language')
+const theme = document.querySelector('#theme')
+try {
+ const saved=localStorage.getItem('kkt-locale')
+ if(['en','ms','zh'].includes(saved))locale.value=saved
+ document.documentElement.dataset.mode=localStorage.getItem('kkt-mode')==='dark'?'dark':'light'
+} catch {}
+const tr=(en,zh,ms)=>({en,zh,ms})[locale.value]
+const dateMY=value=>typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)?value.split('-').reverse().join('/') : tr('Unknown','未知','Tidak diketahui')
+function captions(){
+ document.documentElement.lang=locale.value
+ document.querySelector('#ken-title').textContent=tr('Executive overview','管理概览','Ringkasan eksekutif')
+ document.querySelector('.menu-heading').textContent=tr('Business modules','业务模块','Modul perniagaan')
+ const labels=tr('Overview|Accounting & treasury|Projects|QS / Claims|Petty cash|PO / DO|Workers|Payroll|Property|Tasks|Documents|System',
+ '概览|财务与资金|项目|工料测量与索赔|备用金|采购与交货|员工|薪资|物业|任务|文档|系统',
+ 'Ringkasan|Kewangan|Projek|QS / Tuntutan|Wang runcit|PO / DO|Pekerja|Gaji|Hartanah|Tugas|Dokumen|Sistem').split('|')
+ document.querySelectorAll('.module-tile').forEach((tile,i)=>{
+  tile.querySelector('span').textContent=labels[i]
+  document.querySelector(tile.hash+' h2').textContent=labels[i]
+ })
+ for(const b of document.querySelectorAll('[data-api-refresh]'))b.textContent=tr('Refresh','刷新','Muat semula')
+ for(const a of document.querySelectorAll('.module-back'))a.textContent=tr('← All modules','← 所有模块','← Semua modul')
+}
+theme.onclick=()=>{
+ const root=document.documentElement
+ root.dataset.mode=root.dataset.mode==='dark'?'light':'dark'
+ try{localStorage.setItem('kkt-mode',root.dataset.mode)}catch{}
+}
+locale.onchange=()=>{
+ try{localStorage.setItem('kkt-locale',locale.value)}catch{}
+ captions()
+ accountButton.textContent=session?tr('Sign out','退出','Log keluar'):tr('Sign in','登录','Log masuk')
+ void load()
+}
+captions()
+function totals(rows,key){
+ if(!Array.isArray(rows)||!rows.length)return null
+ let cents=0n
+ for(const r of rows){
+  if(r?.currency!=='MYR'||typeof r[key]!=='string'||! /^-?\d+(?:\.\d{1,2})?$/.test(r[key]))return null
+  const [whole,fraction='']=r[key].replace('-','').split('.')
+  cents+=BigInt(whole+fraction.padEnd(2,'0'))*(r[key].startsWith('-')?-1n:1n)
+ }
+ return Number.isSafeInteger(Number(cents))?Number(cents)/100:null
+}
+function financeOverview(data){
+ const root=document.querySelector('.financial')
+ if(!data)return
+ const rows=data.snapshot?.as_of?data.payables:null
+ const latest=Array.isArray(data.hlbStatements)?data.hlbStatements[0]:null
+ const unknown=tr('Unknown','未知','Tidak diketahui')
+ const show=n=>n==null||amount(n)==='—'?unknown:amount(n)
+ const dated='UBS · '+dateMY(data.snapshot?.as_of)
+ for(const [label,value,note] of [
+  [tr('Last HLB closing balance','HLB 最近结单余额','Baki akhir HLB terakhir'),show(latest?.closing_balance),dateMY(latest?.period_end)+tr(' · Historical',' · 历史数据',' · Sejarah')],
+  [tr('Supplier balance','供应商余额','Baki pembekal'),show(totals(rows,'balance')),dated],
+  [tr('Overdue payables','逾期应付','Bayaran tertunggak'),show(totals(rows,'overdue')),dated]
+ ]){
+  const link=document.createElement('a')
+  link.href='#accounting';link.className='ken-card'
+  for(const [tag,content] of [['h3',label],['strong',value],['small',note]]){
+   const el=document.createElement(tag);el.textContent=content;link.append(el)
+  }
+  root.append(link)
+ }
+}
 // Read-only dashboard using the existing KKT management account.
 const authBase = "https://pejlmgmpgihbhoqxmdrp.supabase.co/auth/v1/";
 const publishableKey = "sb_publishable_fbQKwuFYgxDNLwdBkemhAA_uE9WE-pS";
@@ -21,7 +87,7 @@ function setSession(accessToken) {
   if (session) sessionStorage.setItem(sessionKey, session);
   else sessionStorage.removeItem(sessionKey);
  } catch { /* The current page session still works when storage is unavailable. */ }
- accountButton.textContent = session ? "Sign out" : "Sign in";
+ accountButton.textContent = session?tr('Sign out','退出','Log keluar'):tr('Sign in','登录','Log masuk');
  void load();
 }
 function line(parent,value){const p=document.createElement("p");p.textContent=value;parent.append(p);}
@@ -41,7 +107,7 @@ async function load(){
  if(res.status===403){status.textContent="Your account cannot access this module.";return;}
  if(!data)throw Error("unavailable");
  const expected = data.scope;
- status.textContent="Verified source · "+new Date(data.asOf).toLocaleString();
+ status.textContent="Verified source · "+malaysiaTime.format(new Date(data.asOf))+" MYT";
  if (id === "documents") { renderDocumentRegister(results, data.items); return; }
  if (id === "accounting") {
   renderPayables(results, data);
@@ -199,8 +265,8 @@ async function readModule(id, signal) {
 
 const formatCount = new Intl.NumberFormat("en-MY");
 const formatMoney = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" });
-const malaysiaTime = new Intl.DateTimeFormat("en-MY", {
- dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuala_Lumpur",
+const malaysiaTime = new Intl.DateTimeFormat("en-GB", {
+ day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit', timeZone: "Asia/Kuala_Lumpur",
 });
 const countLabel = (count, singular, plural = singular + "s") =>
  formatCount.format(count) + " " + (count === 1 ? singular : plural);
@@ -208,11 +274,11 @@ const sum = (items, key) => items.reduce((total, item) => total + Number(item[ke
 const cards = [
  ["accounting", "Supplier payables", ({ snapshot, payables }) => [
   snapshot && Array.isArray(payables) ? countLabel(new Set(payables.map(row => row.supplier_code)).size, "supplier") : "Awaiting UBS report",
-  snapshot ? "UBS balance date: " + snapshot.as_of : "Verified balances pending",
+  snapshot ? "UBS balance date: " + dateMY(snapshot.as_of) : "Verified balances pending",
  ]],
  ["claims", "Claims review", ({ items }) => [
   countLabel(items.length, "report"), items.length
-   ? "Latest imported " + safe(items[0].report_date) + " · " + formatMoney.format(Number(items[0].reported_total)) + " reported"
+   ? "Latest imported " + safe(items[0].report_date) + " · " + amount(items[0].reported_total) + " reported"
    : "Historical reports requiring review",
  ]],
  ["petty-cash", "Petty cash reconciliation", ({ items }) => [
@@ -237,7 +303,7 @@ async function loadSummary() {
  const status = document.querySelector("#ken-summary [data-api-status]");
  const results = document.querySelector("#ken-summary .ken-grid");
  if (!session) {
-  status.textContent = "Sign in to see company activity.";
+  status.textContent = tr('Sign in to see company activity.','请登录查看公司动态。','Log masuk untuk melihat aktiviti syarikat.');
   return;
  }
  const seq = generation;
@@ -251,6 +317,7 @@ async function loadSummary() {
   status.textContent = "Session expired. Sign in again.";
   return;
  }
+ financeOverview(responses[cards.findIndex(([id])=>id==="accounting")]?.value?.data);
  const timestamps = [];
  const actions = document.createElement("ul");
  const addAction = (id, message) => {
@@ -270,7 +337,7 @@ async function loadSummary() {
   else if (id === "accounting" && !data.snapshot) addAction(id, "Supplier balances · awaiting verified UBS report");
   else if (id === "accounting") {
    const overdue = new Set((data.payables ?? []).filter(row => Number(row.overdue) > 0).map(row => row.supplier_code));
-   if (overdue.size) addAction(id, countLabel(overdue.size, "supplier") + " with overdue bills · UBS " + data.snapshot.as_of);
+   if (overdue.size) addAction(id, countLabel(overdue.size, "supplier") + " with overdue bills · UBS " + dateMY(data.snapshot.as_of));
   } else if (id === "purchasing" && (!data.projects?.length || data.projects.some(project => project.coverage_complete !== true))) {
    addAction(id, "PO / DO · source reconciliation incomplete");
   } else if (id === "petty-cash" && sum(data.items, "pending") > 0) {
@@ -289,7 +356,7 @@ async function loadSummary() {
  });
  if (actions.childElementCount) {
   const title = document.createElement("h2");
-  title.textContent = "Needs attention";
+  title.textContent = tr("Action Centre","待办事项","Pusat tindakan");
   document.querySelector("#ken-actions").append(title, actions);
  }
  status.textContent = timestamps.length
@@ -499,7 +566,7 @@ function renderPayables(results, data) {
   line(results, "Awaiting a reconciled UBS creditor ageing report.");
   return;
  }
- line(results, "UBS balance date: " + safe(data.snapshot.as_of));
+ line(results, "UBS balance date: " + dateMY(data.snapshot.as_of));
  if (data.snapshot.imported_at) line(results, "Last import: " + malaysiaTime.format(new Date(data.snapshot.imported_at)) + " MYT");
  if (!data.payables.length) line(results, "No outstanding balances in this UBS report.");
  const suppliers = data.payables.map(supplier => ({...supplier, bills: newestFirst(supplier.bills, bill => bill.date)}));
@@ -531,8 +598,14 @@ function renderHlbStatements(results, statements) {
  heading.textContent = "HLB statement summaries";
  results.append(heading);
  line(results, "Historical statement periods · UBS reconciliation pending");
+ const filter=document.createElement('select')
+ filter.setAttribute('aria-label','HLB statement period')
+ filter.add(new Option(tr('All periods','全部期间','Semua tempoh'),''))
+ results.append(filter)
+ const records=[]
  for (const statement of statements) {
-  results.append(financeRecord(safe(statement.period_start) + " to " + safe(statement.period_end), [
+  filter.add(new Option(dateMY(statement.period_end),statement.period_end))
+  results.append(financeRecord(dateMY(statement.period_start) + " to " + dateMY(statement.period_end), [
    ["Transactions", statement.transaction_count],
    ["Opening balance", amount(statement.opening_balance)],
    ["Deposits", amount(statement.deposits)],
@@ -540,5 +613,7 @@ function renderHlbStatements(results, statements) {
    ["Closing balance at statement date", amount(statement.closing_balance)],
    ["Source SHA-256", statement.source_sha256],
   ]));
+  records.push([statement.period_end,results.lastElementChild])
  }
+ filter.onchange=()=>{for(const [date,el] of records)el.hidden=!!filter.value&&filter.value!==date}
 }
