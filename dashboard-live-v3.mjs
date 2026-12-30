@@ -26,7 +26,81 @@ function setSession(accessToken) {
 }
 function line(parent,value){const p=document.createElement("p");p.textContent=value;parent.append(p);}
 const safe=v=>typeof v==="string"||typeof v==="number"?String(v):"Not available";
+
+// Preferences contain presentation values only. Access is always enforced by the gateway.
+const panel=document.createElement("details");
+panel.className="personalize";
+panel.innerHTML=`<summary>Appearance & modules</summary>
+<div class="prefs"><label>Layout<select id="layout"><option value="tiles">Tiles</option><option value="list">Compact list</option><option value="wide">Workspace</option></select></label>
+<label>Palette<select id="palette"><option value="gold">KKT gold</option><option value="jade">Jade</option><option value="blue">Ocean</option><option value="plum">Orchid</option></select></label>
+<label>Theme<select id="tone"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">System</option></select></label>
+<button type="button" class="quiet">Reset</button></div><section id="module-admin" hidden></section><small role="status"></small>`;
+document.querySelector("main").prepend(panel);
+for(const sel of panel.querySelectorAll("select")){
+ const key="kkt.appearance."+sel.id;
+ try{const v=localStorage.getItem(key);if([...sel.options].some(o=>o.value===v))sel.value=v;}catch{}
+ const sync=()=>{document.documentElement.dataset[sel.id]=sel.value;try{localStorage.setItem(key,sel.value)}catch{}};
+ sel.onchange=sync;sync();
+}
+panel.querySelector("button").onclick=()=>{for(const sel of panel.querySelectorAll(".prefs select")){sel.selectedIndex=0;sel.onchange()}};
+let hiddenModules=new Set();
+const admin=panel.querySelector("#module-admin");
+const notice=panel.querySelector("small");
+function applyPolicy(p){
+ admin.replaceChildren();admin.hidden=true;
+ hiddenModules=new Set(p.settings.filter(v=>v.member_id===p.self&&v.hidden).map(v=>v.module));
+ if(hiddenModules.size){hiddenModules.add("overview");hiddenModules.add("system")}
+ const links=[...document.querySelectorAll(".module-tile")];
+ for(const link of links)link.hidden=hiddenModules.has(link.hash.slice(1));
+ if(!p.director)return;
+ admin.hidden=false;
+ const who=document.createElement("select");
+ who.setAttribute("aria-label","Active KKT member");
+ for(const m of p.members)who.add(new Option(m.label||m.id,m.id));
+ const box=document.createElement("div");
+ admin.append("Director · module visibility within existing roles",who,box);
+ function draw(){
+  box.replaceChildren();
+  for(const link of links){
+   const module=link.hash.slice(1),member=who.value;
+   const v=p.settings.find(x=>x.member_id===member&&x.module===module);
+   const label=document.createElement("label"),input=document.createElement("input");
+   input.type="checkbox";input.checked=!v?.hidden;
+   input.onchange=async()=>{
+    const token=session;
+    input.disabled=true;
+    try{
+     const res=await fetch(base+"visibility",{method:"POST",redirect:"error",credentials:"omit",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({module,member,hidden:!input.checked,revision:v?.version??"0"})});
+     if(!res.ok)throw Error();
+     if(token===session)await load();
+    }catch{input.checked=!input.checked;input.disabled=false;notice.textContent="Change not confirmed. Refresh before retrying."}
+   };
+   label.append(input,link.textContent.trim());box.append(label);
+  }
+ }
+ who.onchange=draw;draw();
+ admin.append("Overview and System are hidden when any module is restricted.");
+}
 async function load(){
+ clear();const rev=generation;
+ notice.textContent="";applyPolicy({settings:[]});
+ if(session){
+  try{
+   const r=await fetch(base+"visibility",{headers:{Authorization:"Bearer "+session},cache:"no-store",redirect:"error",credentials:"omit"});
+   if(rev!==generation)return;
+   if(r.status===401){setSession(null);return}
+   // Earlier read-only gateway does not implement visibility. It still enforces all existing grants.
+   if(r.status===404)return loadAllowed();
+   if(!r.ok)throw Error();
+   const p=await r.json();if(rev!==generation)return;
+   applyPolicy(p);
+   if(hiddenModules.has(current())){location.hash="home";return}
+  }catch{if(rev===generation)notice.textContent="Cannot verify module access. Refresh to retry.";return}
+ }
+ return loadAllowed();
+}
+
+async function loadAllowed(){
  const id=current();clear();
  if (!id || id === "home") return loadSummary();
  if(!allowed.has(id))return;
@@ -244,7 +318,7 @@ async function loadSummary() {
  controller = new AbortController();
  status.textContent = "Loading company activity…";
  const signal = controller.signal;
- const responses = await Promise.allSettled(cards.map(([id]) => readModule(id, signal)));
+ const responses = await Promise.allSettled(cards.map(([id]) => hiddenModules.has(id)?null:readModule(id, signal)));
  if (seq !== generation) return;
  if (responses.some(result => result.value?.response.status === 401)) {
   setSession(null);
@@ -262,6 +336,7 @@ async function loadSummary() {
   actions.append(item);
  };
  cards.forEach(([id, title, describe], index) => {
+  if(hiddenModules.has(id)) return;
   const data = responses[index].value?.data;
   const link = document.createElement("a");
   link.href = "#" + id;
@@ -294,7 +369,7 @@ async function loadSummary() {
  }
  status.textContent = timestamps.length
   ? "Checked " + malaysiaTime.format(Math.min(...timestamps)) + " MYT" +
-    (timestamps.length < cards.length ? " · some modules unavailable" : "")
+    (timestamps.length < cards.filter(([id])=>!hiddenModules.has(id)).length ? " · some modules unavailable" : "")
   : "Company activity is temporarily unavailable.";
 }
 
