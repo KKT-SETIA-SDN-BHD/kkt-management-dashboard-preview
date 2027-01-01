@@ -617,3 +617,10 @@ function renderHlbStatements(results, statements) {
   ]));
  }
 }
+
+// Keep the dashboard online-only for business requests. A failed installation
+// must never block normal operation or change session handling.
+if (window.isSecureContext && "serviceWorker" in navigator) {
+ navigator.serviceWorker.register("./service-worker.js", { scope: "./", updateViaCache: "none" })
+  .catch(() => console.warn("Dashboard offline notice unavailable."));
+}
